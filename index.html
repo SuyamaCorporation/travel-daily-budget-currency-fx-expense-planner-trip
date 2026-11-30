@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅行予算プランナー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .fade-in { animation:fadeIn 0.4s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .bar { transition:width 0.5s ease; }
+</style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+<div class="max-w-5xl mx-auto px-4 py-8">
+  <h1 class="text-3xl font-bold text-center mb-1 text-blue-400">旅行予算プランナー</h1>
+  <p class="text-center text-gray-400 mb-6">1日予算・為替・支出カテゴリをスマートに管理</p>
+
+  <!-- Trip Setup -->
+  <div class="bg-gray-800 rounded-xl p-6 mb-6 border border-blue-800">
+    <h2 class="text-xl font-bold text-blue-300 mb-4">旅行設定</h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">旅行先</label>
+        <select id="destSelect" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="旅行先" onchange="updateCurrency()">
+          <option value="US">🇺🇸 アメリカ</option>
+          <option value="EU">🇪🇺 ヨーロッパ</option>
+          <option value="UK">🇬🇧 イギリス</option>
+          <option value="AU">🇦🇺 オーストラリア</option>
+          <option value="CA">🇨🇦 カナダ</option>
+          <option value="TH">🇹🇭 タイ</option>
+          <option value="SG">🇸🇬 シンガポール</option>
+          <option value="KR">🇰🇷 韓国</option>
+          <option value="TW">🇹🇼 台湾</option>
+          <option value="HK">🇭🇰 香港</option>
+          <option value="CN">🇨🇳 中国</option>
+          <option value="ID">🇮🇩 インドネシア</option>
+          <option value="VN">🇻🇳 ベトナム</option>
+          <option value="PH">🇵🇭 フィリピン</option>
+          <option value="MY">🇲🇾 マレーシア</option>
+          <option value="IN">🇮🇳 インド</option>
+          <option value="TR">🇹🇷 トルコ</option>
+          <option value="MX">🇲🇽 メキシコ</option>
+          <option value="BR">🇧🇷 ブラジル</option>
+          <option value="AE">🇦🇪 UAE</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">旅行日数</label>
+        <input type="number" id="tripDays" value="7" min="1" max="365" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="旅行日数" oninput="updateBudget()">
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">総予算（円）</label>
+        <input type="number" id="totalBudget" value="300000" step="10000" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="総予算" oninput="updateBudget()">
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">現地通貨レート（1単位=円）</label>
+        <div class="flex gap-1">
+          <input type="number" id="fxRate" class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="為替レート" oninput="updateBudget()">
+          <span id="currencyLabel" class="flex items-center px-2 bg-gray-600 rounded text-sm text-blue-300">USD</span>
+        </div>
+      </div>
+    </div>
+    <button onclick="updateBudget()" class="px-5 py-2 bg-blue-600 hover:bg-blue-500 rounded font-bold" aria-label="予算を計算">計算する</button>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-gray-800 rounded-xl p-4 border border-gray-700 text-center">
+      <div class="text-2xl font-bold text-blue-400" id="dailyBudgetJPY">-</div>
+      <div class="text-xs text-gray-400 mt-1">1日予算（円）</div>
+    </div>
+    <div class="bg-gray-800 rounded-xl p-4 border border-gray-700 text-center">
+      <div class="text-2xl font-bold text-green-400" id="dailyBudgetLocal">-</div>
+      <div class="text-xs text-gray-400 mt-1" id="dailyBudgetLocalLabel">1日予算（現地）</div>
+    </div>
+    <div class="bg-gray-800 rounded-xl p-4 border border-gray-700 text-center">
+      <div class="text-2xl font-bold text-yellow-400" id="spentTotal">¥0</div>
+      <div class="text-xs text-gray-400 mt-1">支出合計</div>
+    </div>
+    <div class="bg-gray-800 rounded-xl p-4 border border-gray-700 text-center">
+      <div class="text-2xl font-bold text-purple-400" id="remaining">-</div>
+      <div class="text-xs text-gray-400 mt-1">残り予算</div>
+    </div>
+  </div>
+
+  <!-- Budget bar -->
+  <div class="bg-gray-800 rounded-xl p-5 mb-6 border border-gray-700">
+    <div class="flex justify-between text-sm mb-2">
+      <span>予算消化率</span>
+      <span id="budgetPct">0%</span>
+    </div>
+    <div class="bg-gray-700 rounded-full h-4 overflow-hidden">
+      <div id="budgetBar" class="bar h-4 rounded-full bg-green-500" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Daily Expense Entry -->
+  <div class="bg-gray-800 rounded-xl p-6 mb-6 border border-gray-700">
+    <h2 class="text-xl font-bold text-green-300 mb-4">日次支出入力</h2>
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-3">
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">日付</label>
+        <input type="number" id="expDay" min="1" max="365" value="1" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="何日目">
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">カテゴリ</label>
+        <select id="expCat" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="カテゴリ">
+          <option value="hotel">🏨 宿泊</option>
+          <option value="food">🍜 食事</option>
+          <option value="transport">🚌 交通</option>
+          <option value="sightseeing">🎫 観光</option>
+          <option value="shopping">🛍️ ショッピング</option>
+          <option value="other">📦 その他</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">金額</label>
+        <input type="number" id="expAmount" placeholder="1000" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="金額">
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">通貨</label>
+        <select id="expCurrency" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="通貨">
+          <option value="jpy">円（JPY）</option>
+          <option value="local">現地通貨</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs text-gray-400 block mb-1">メモ</label>
+        <input type="text" id="expNote" placeholder="夕食" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2 text-sm" aria-label="メモ">
+      </div>
+    </div>
+    <button onclick="addExpense()" class="px-5 py-2 bg-green-600 hover:bg-green-500 rounded font-bold" aria-label="支出を追加">追加</button>
+  </div>
+
+  <!-- Category breakdown -->
+  <div class="bg-gray-800 rounded-xl p-6 mb-6 border border-gray-700">
+    <h2 class="text-xl font-bold text-orange-300 mb-4">カテゴリ別支出</h2>
+    <div id="catBreakdown" class="space-y-3"></div>
+  </div>
+
+  <!-- Day chart -->
+  <div class="bg-gray-800 rounded-xl p-6 mb-6 border border-gray-700">
+    <h2 class="text-xl font-bold text-purple-300 mb-4">日次支出グラフ</h2>
+    <canvas id="dayChart" height="120"></canvas>
+  </div>
+
+  <!-- Expense List -->
+  <div class="bg-gray-800 rounded-xl p-5 border border-gray-700">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-xl font-bold text-gray-300">支出一覧</h2>
+      <button onclick="clearExpenses()" class="px-3 py-1 bg-red-800 hover:bg-red-700 rounded text-xs" aria-label="全削除">全削除</button>
+    </div>
+    <div id="expenseList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+  </div>
+</div>
+
+<script>
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+const FX_RATES = {
+  US:{code:'USD',name:'ドル',rate:150},
+  EU:{code:'EUR',name:'ユーロ',rate:163},
+  UK:{code:'GBP',name:'ポンド',rate:190},
+  AU:{code:'AUD',name:'豪ドル',rate:98},
+  CA:{code:'CAD',name:'カナダドル',rate:110},
+  TH:{code:'THB',name:'バーツ',rate:4.2},
+  SG:{code:'SGD',name:'シンガポールドル',rate:112},
+  KR:{code:'KRW',name:'ウォン',rate:0.11},
+  TW:{code:'TWD',name:'台湾ドル',rate:4.7},
+  HK:{code:'HKD',name:'香港ドル',rate:19},
+  CN:{code:'CNY',name:'人民元',rate:21},
+  ID:{code:'IDR',name:'ルピア',rate:0.0094},
+  VN:{code:'VND',name:'ドン',rate:0.006},
+  PH:{code:'PHP',name:'ペソ',rate:2.6},
+  MY:{code:'MYR',name:'リンギット',rate:33},
+  IN:{code:'INR',name:'ルピー',rate:1.8},
+  TR:{code:'TRY',name:'リラ',rate:4.5},
+  MX:{code:'MXN',name:'ペソ',rate:7.5},
+  BR:{code:'BRL',name:'レアル',rate:28},
+  AE:{code:'AED',name:'ディルハム',rate:40.9},
+};
+
+const CAT_INFO = {
+  hotel:{label:'宿泊',emoji:'🏨',color:'bg-blue-600'},
+  food:{label:'食事',emoji:'🍜',color:'bg-orange-600'},
+  transport:{label:'交通',emoji:'🚌',color:'bg-green-600'},
+  sightseeing:{label:'観光',emoji:'🎫',color:'bg-purple-600'},
+  shopping:{label:'ショッピング',emoji:'🛍️',color:'bg-pink-600'},
+  other:{label:'その他',emoji:'📦',color:'bg-gray-600'},
+};
+
+let expenses = JSON.parse(localStorage.getItem('travelExpenses') || '[]');
+let tripConfig = JSON.parse(localStorage.getItem('travelConfig') || '{}');
+
+function updateCurrency() {
+  const dest = document.getElementById('destSelect').value;
+  const info = FX_RATES[dest];
+  document.getElementById('fxRate').value = info.rate;
+  document.getElementById('currencyLabel').textContent = info.code;
+  updateBudget();
+}
+
+function updateBudget() {
+  const days = parseInt(document.getElementById('tripDays').value) || 7;
+  const total = parseInt(document.getElementById('totalBudget').value) || 0;
+  const rate = parseFloat(document.getElementById('fxRate').value) || 150;
+  const dest = document.getElementById('destSelect').value;
+  const info = FX_RATES[dest];
+
+  const dailyJPY = Math.round(total / days);
+  const dailyLocal = (dailyJPY / rate).toFixed(0);
+
+  document.getElementById('dailyBudgetJPY').textContent = `¥${dailyJPY.toLocaleString()}`;
+  document.getElementById('dailyBudgetLocal').textContent = `${dailyLocal} ${info.code}`;
+  document.getElementById('dailyBudgetLocalLabel').textContent = `1日予算（${info.code}）`;
+  document.getElementById('currencyLabel').textContent = info.code;
+
+  updateTotals();
+  renderCategoryBreakdown();
+  renderDayChart();
+
+  tripConfig = {days, total, rate, dest};
+  localStorage.setItem('travelConfig', JSON.stringify(tripConfig));
+}
+
+function addExpense() {
+  const amount = parseFloat(document.getElementById('expAmount').value);
+  if (!amount) return;
+  const rate = parseFloat(document.getElementById('fxRate').value) || 150;
+  const currency = document.getElementById('expCurrency').value;
+  const amountJPY = currency === 'jpy' ? amount : Math.round(amount * rate);
+
+  const exp = {
+    id: Date.now(),
+    day: parseInt(document.getElementById('expDay').value) || 1,
+    cat: document.getElementById('expCat').value,
+    amount,
+    currency,
+    amountJPY,
+    note: document.getElementById('expNote').value.trim(),
+    date: new Date().toLocaleDateString('ja-JP')
+  };
+  expenses.push(exp);
+  localStorage.setItem('travelExpenses', JSON.stringify(expenses));
+  document.getElementById('expAmount').value = '';
+  document.getElementById('expNote').value = '';
+  updateTotals();
+  renderExpenses();
+  renderCategoryBreakdown();
+  renderDayChart();
+}
+
+function updateTotals() {
+  const total = parseInt(document.getElementById('totalBudget').value) || 0;
+  const spent = expenses.reduce((s, e) => s + e.amountJPY, 0);
+  const remaining = total - spent;
+  const pct = total > 0 ? Math.min(100, Math.round(spent / total * 100)) : 0;
+
+  document.getElementById('spentTotal').textContent = `¥${spent.toLocaleString()}`;
+  document.getElementById('remaining').textContent = `¥${remaining.toLocaleString()}`;
+  document.getElementById('budgetPct').textContent = `${pct}%`;
+
+  const bar = document.getElementById('budgetBar');
+  bar.style.width = pct + '%';
+  bar.className = `bar h-4 rounded-full ${pct > 90 ? 'bg-red-500' : pct > 70 ? 'bg-yellow-500' : 'bg-green-500'}`;
+}
+
+function renderCategoryBreakdown() {
+  const total = expenses.reduce((s, e) => s + e.amountJPY, 0);
+  const catTotals = {};
+  expenses.forEach(e => { catTotals[e.cat] = (catTotals[e.cat] || 0) + e.amountJPY; });
+
+  const container = document.getElementById('catBreakdown');
+  container.innerHTML = '';
+  Object.entries(CAT_INFO).forEach(([key, info]) => {
+    const spent = catTotals[key] || 0;
+    const pct = total > 0 ? Math.round(spent / total * 100) : 0;
+    const div = document.createElement('div');
+    div.innerHTML = `
+      <div class="flex justify-between text-sm mb-1">
+        <span>${info.emoji} ${info.label}</span>
+        <span>¥${spent.toLocaleString()} (${pct}%)</span>
+      </div>
+      <div class="bg-gray-700 rounded-full h-2">
+        <div class="bar ${info.color} h-2 rounded-full" style="width:${pct}%"></div>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function renderExpenses() {
+  const list = document.getElementById('expenseList');
+  list.innerHTML = '';
+  if (!expenses.length) { list.innerHTML = '<div class="text-gray-500 text-sm">支出がまだありません</div>'; return; }
+  [...expenses].reverse().forEach(e => {
+    const info = CAT_INFO[e.cat];
+    const div = document.createElement('div');
+    div.className = 'flex items-center gap-3 bg-gray-700 rounded p-2 text-sm';
+    div.innerHTML = `
+      <span class="text-gray-400 w-10">${e.day}日目</span>
+      <span>${info.emoji}</span>
+      <span class="flex-1">${escHtml(e.note || info.label)}</span>
+      <span class="text-yellow-400 font-bold">¥${e.amountJPY.toLocaleString()}</span>
+      <button onclick="deleteExpense(${e.id})" class="text-red-500 hover:text-red-400 text-xs" aria-label="削除">✕</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function deleteExpense(id) {
+  expenses = expenses.filter(e => e.id !== id);
+  localStorage.setItem('travelExpenses', JSON.stringify(expenses));
+  updateTotals(); renderExpenses(); renderCategoryBreakdown(); renderDayChart();
+}
+
+function clearExpenses() {
+  if (!confirm('全ての支出を削除しますか？')) return;
+  expenses = [];
+  localStorage.setItem('travelExpenses', JSON.stringify(expenses));
+  updateTotals(); renderExpenses(); renderCategoryBreakdown(); renderDayChart();
+}
+
+function renderDayChart() {
+  const canvas = document.getElementById('dayChart');
+  const ctx = canvas.getContext('2d');
+  const days = parseInt(document.getElementById('tripDays').value) || 7;
+  const total = parseInt(document.getElementById('totalBudget').value) || 0;
+  const dailyBudget = total / days;
+
+  const dayTotals = {};
+  expenses.forEach(e => { dayTotals[e.day] = (dayTotals[e.day] || 0) + e.amountJPY; });
+
+  canvas.width = canvas.parentElement.clientWidth - 40 || 600;
+  canvas.height = 120;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const maxVal = Math.max(dailyBudget * 1.5, ...Object.values(dayTotals), 1);
+  const barW = Math.min(30, (canvas.width - 20) / Math.max(days, 1) - 4);
+
+  for (let d = 1; d <= days; d++) {
+    const spent = dayTotals[d] || 0;
+    const h = spent > 0 ? Math.min((spent / maxVal) * 100, 100) : 0;
+    const x = (d - 1) * ((canvas.width - 20) / days) + 10;
+    ctx.fillStyle = spent > dailyBudget ? '#ef4444' : '#3b82f6';
+    ctx.fillRect(x, 100 - h, barW, h);
+    if (days <= 14) {
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '10px sans-serif';
+      ctx.fillText(d, x + barW/2 - 4, 115);
+    }
+  }
+
+  // Daily budget line
+  const lineY = 100 - (dailyBudget / maxVal) * 100;
+  ctx.strokeStyle = '#fbbf24';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(10, lineY);
+  ctx.lineTo(canvas.width - 10, lineY);
+  ctx.stroke();
+}
+
+// Init
+updateCurrency();
+renderExpenses();
+</script>
+</body>
+</html>
